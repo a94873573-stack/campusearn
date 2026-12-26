@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How It Works & Policy — CampusEarn</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header>
+    <div class="nav-wrap">
+      <a href="index.html" class="logo">Campus<span>Earn</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="tasks.html">Earn Tasks</a>
+        <a href="wallet.html">Wallet</a>
+        <a href="about.html" class="active">How It Works</a>
+      </nav>
+      <div class="header-right">
+        <a href="wallet.html" class="coin-pill"><span id="headerCoins">0</span> Coins</a>
+        <button class="btn btn-primary btn-sm" id="authBtn" onclick="openAuthModal()">Login</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h1 style="font-size: 1.3rem; margin-bottom: 12px;">How CampusEarn Works</h1>
+      <ol class="step-list">
+        <li><strong>Sign up for free:</strong> Google ya email se apna account create karein.</li>
+        <li><strong>Complete offers:</strong> Earn Tasks page par diye gaye app installs ya surveys poora karein.</li>
+        <li><strong>Get verified Coins:</strong> Partner advertiser verification ke baad aapke wallet mein Coins add ho jaate hain (10 Coins = ₹1).</li>
+        <li><strong>Redeem via UPI:</strong> 500 Coins (₹50) poore hote hi UPI payout request bhej dein.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size: 1.15rem; margin-bottom: 10px;">Terms of Service & Anti-Fraud Policy</h2>
+      <p style="font-size: 0.92rem; color: #334155; margin-bottom: 10px;">
+        CampusEarn is an incentivized Get-Paid-To (GPT) rewards web application for college students in India. Using VPNs, proxy servers, emulators, bots, or multiple accounts per device is strictly prohibited and leads to permanent forfeiture of rewards.
+      </p>
+      <h2 style="font-size: 1.15rem; margin: 16px 0 10px;">Privacy Policy</h2>
+      <p style="font-size: 0.92rem; color: #334155;">
+        We collect only your name, email address, and UPI ID to track your reward balance and process withdrawals. We do not sell personal information. Third-party offerwall partners use tracking cookies to confirm offer completions.
+      </p>
+    </div>
+  </main>
+
+  <footer>© 2026 CampusEarn • Student Rewards Platform • support@campusearn.app</footer>
+
+  <nav class="mobile-nav">
+    <a href="index.html">Home</a>
+    <a href="tasks.html">Tasks</a>
+    <a href="wallet.html">Wallet</a>
+    <a href="about.html" class="active">Info</a>
+  </nav>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js"></script>
+</body>
+</html>
