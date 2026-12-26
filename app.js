@@ -130,11 +130,37 @@ function renderOfferwall() {
   if (offerwallLoadedFor === user.id) return;
   offerwallLoadedFor = user.id;
 
+  const scriptUrl = `https://ridefiles.net/script_include.php?id=1925168&tracking_id=${encodeURIComponent(user.id)}`;
+  const safeUrl = scriptUrl.replace(/&/g, "&");
+
   container.innerHTML = "";
-  const script = document.createElement("script");
-  script.type = "text/javascript";
-  script.src = `https://ridefiles.net/script_include.php?id=1925168&tracking_id=${encodeURIComponent(user.id)}`;
-  container.appendChild(script);
+
+  const iframe = document.createElement("iframe");
+  iframe.title = "CampusEarn Tasks";
+  iframe.style.width = "100%";
+  iframe.style.height = "700px";
+  iframe.style.border = "none";
+  iframe.style.display = "block";
+  iframe.style.borderRadius = "10px";
+
+  iframe.srcdoc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base target="_blank" />
+  <style>
+    body { margin: 0; padding: 8px; font-family: system-ui, -apple-system, sans-serif; background: #fff; }
+    .fallback { text-align: center; color: #64748b; font-size: 14px; padding: 40px 16px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <p id="err" class="fallback" style="display:none;">Tasks load nahi ho paye. AdBlocker, VPN ya Private DNS band karke page refresh karein.</p>
+  <script type="text/javascript" src="${safeUrl}" onerror="document.getElementById('err').style.display='block';"><\/script>
+</body>
+</html>`;
+
+  container.appendChild(iframe);
 }
 
 async function applySession(session) {
