@@ -1,20 +1,13 @@
 // ===== SUPABASE CONFIG =====
-// Supabase Project Settings -> API se apna URL aur anon key yahan paste karein
-// ===== SUPABASE CONFIG =====
 const SUPABASE_URL = "https://dzetagpmoabnazhrpqfp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_LONBrtNPd38-Rwvjz4X17w_Than513m";
-const isSupabaseReady =
-  typeof window.supabase !== "undefined" &&
-  SUPABASE_URL.startsWith("https://") &&
-  !SUPABASE_URL.includes("YOUR_SUPABASE");
 
-const sbClient = isSupabaseReady
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-let user = JSON.parse(localStorage.getItem("ce_user")) || null;
-let coins = Number(localStorage.getItem("ce_coins")) || 0;
-let historyData = JSON.parse(localStorage.getItem("ce_history")) || [];
+let user = null;
+let coins = 0;
+let historyData = [];
+let offerwallLoadedFor = null;
 
 function injectAuthModal() {
   if (document.getElementById("authModal")) return;
@@ -24,7 +17,7 @@ function injectAuthModal() {
       <div class="modal">
         <h2 style="font-size: 1.2rem; margin-bottom: 6px;">Student Account</h2>
         <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 12px;">
-          Apne coins save rakhne aur UPI payout ke liye login karein.
+          Apne real coins save rakhne aur UPI payout ke liye Google se login karein.
         </p>
 
         <div id="loggedInBox" class="user-pill" style="display: none;">
@@ -44,16 +37,6 @@ function injectAuthModal() {
             </svg>
             Continue with Google
           </button>
-
-          <div class="divider"><span>ya email se continue karein</span></div>
-
-          <form id="loginForm">
-            <label for="userName">Full Name</label>
-            <input type="text" id="userName" placeholder="e.g. Abhishek" required />
-            <label for="userEmail">Email Address</label>
-            <input type="email" id="userEmail" placeholder="you@gmail.com" required />
-            <button type="submit" class="btn btn-primary btn-full" style="margin-top: 16px;">Continue</button>
-          </form>
         </div>
 
         <button id="logoutBtn" class="btn btn-outline btn-full" style="margin-top: 10px; color: #dc2626; display: none;">Logout</button>
@@ -71,33 +54,18 @@ function injectAuthModal() {
 
   document.getElementById("googleLoginBtn").addEventListener("click", loginWithGoogle);
 
-  document.getElementById("loginForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const name = document.getElementById("userName").value.trim();
-    const email = document.getElementById("userEmail").value.trim();
-    user = { id: "local_" + Date.now(), name, email };
-    localStorage.setItem("ce_user", JSON.stringify(user));
-    closeAuthModal();
-    updateUI();
-  });
-
   document.getElementById("logoutBtn").addEventListener("click", async () => {
-    if (sbClient) {
-      await sbClient.auth.signOut();
-    }
-    localStorage.removeItem("ce_user");
+    await sbClient.auth.signOut();
     user = null;
+    coins = 0;
+    historyData = [];
+    offerwallLoadedFor = null;
     closeAuthModal();
     location.reload();
   });
 }
 
 async function loginWithGoogle() {
-  if (!sbClient) {
-    alert("Google Login chalu karne ke liye pehle app.js mein apna Supabase Project URL aur Anon Key paste karein.");
-    return;
-  }
-
   const { error } = await sbClient.auth.signInWithOAuth({
     provider: "google",
     options: {
@@ -110,7 +78,66 @@ async function loginWithGoogle() {
   }
 }
 
-function saveSupabaseUser(session) {
+async function fetchUserData() {
+  if (!user) {
+    coins = 0;
+    historyData = [];
+    updateUI();
+    renderOfferwall();
+    return;
+  }
+
+  const { data: walletRow } = await sbClient
+    .from("wallets")
+    .select("coins")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  coins = walletRow ? Number(walletRow.coins) : 0;
+
+  if (document.getElementById("historyList")) {
+    const { data: wdRows } = await sbClient
+      .from("withdrawals")
+      .select("upi_id, coins, inr_amount, status, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+
+    historyData = wdRows || [];
+  }
+
+  updateUI();
+  renderOfferwall();
+}
+
+function renderOfferwall() {
+  const container = document.getElementById("offerwallContainer");
+  if (!container) return;
+
+  if (!user) {
+    offerwallLoadedFor = null;
+    container.innerHTML = `
+      <div style="text-align: center; padding: 48px 16px;">
+        <h2 style="font-size: 1.15rem; margin-bottom: 8px;">Login karke Tasks Unlock Karein</h2>
+        <p style="font-size: 0.9rem; color: var(--muted); max-width: 400px; margin: 0 auto 18px;">
+          Aapke complete kiye gaye tasks ke coins aapke account mein credit hone ke liye pehle Google se login karna zaroori hai.
+        </p>
+        <button class="btn btn-primary" onclick="openAuthModal()">Continue with Google</button>
+      </div>
+    `;
+    return;
+  }
+
+  if (offerwallLoadedFor === user.id) return;
+  offerwallLoadedFor = user.id;
+
+  container.innerHTML = "";
+  const script = document.createElement("script");
+  script.type = "text/javascript";
+  script.src = `https://ridefiles.net/script_include.php?id=1925168&tracking_id=${encodeURIComponent(user.id)}`;
+  container.appendChild(script);
+}
+
+async function applySession(session) {
   if (session && session.user) {
     const meta = session.user.user_metadata || {};
     user = {
@@ -118,19 +145,18 @@ function saveSupabaseUser(session) {
       name: meta.full_name || meta.name || session.user.email.split("@")[0],
       email: session.user.email
     };
-    localStorage.setItem("ce_user", JSON.stringify(user));
-    updateUI();
+  } else {
+    user = null;
   }
+  await fetchUserData();
 }
 
 async function initAuth() {
-  if (!sbClient) return;
-
   const { data: { session } } = await sbClient.auth.getSession();
-  if (session) saveSupabaseUser(session);
+  await applySession(session);
 
-  sbClient.auth.onAuthStateChange((_event, session) => {
-    if (session) saveSupabaseUser(session);
+  sbClient.auth.onAuthStateChange((_event, newSession) => {
+    applySession(newSession);
   });
 }
 
@@ -175,21 +201,24 @@ function updateUI() {
   if (walletInr) walletInr.textContent = (coins / 10).toFixed(2);
 
   if (historyList) {
-    if (historyData.length === 0) {
+    if (!user) {
+      historyList.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">Withdrawal history dekhne ke liye Login karein.</p>`;
+    } else if (historyData.length === 0) {
       historyList.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">Abhi tak koi withdrawal request nahi hai.</p>`;
     } else {
       historyList.innerHTML = historyData
-        .map(
-          (item) => `
-          <div class="history-item">
-            <div>
-              <strong>₹${(item.coins / 10).toFixed(0)}</strong> (${item.coins} Coins)<br/>
-              <span style="color: var(--muted); font-size: 0.8rem;">${item.upi} • ${item.date}</span>
+        .map((item) => {
+          const dt = new Date(item.created_at).toLocaleDateString("en-IN");
+          return `
+            <div class="history-item">
+              <div>
+                <strong>₹${Number(item.inr_amount).toFixed(0)}</strong> (${item.coins} Coins)<br/>
+                <span style="color: var(--muted); font-size: 0.8rem;">${item.upi_id} • ${dt}</span>
+              </div>
+              <div><span class="badge">${item.status}</span></div>
             </div>
-            <div><span class="badge">${item.status}</span></div>
-          </div>
-        `
-        )
+          `;
+        })
         .join("");
     }
   }
@@ -201,16 +230,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const withdrawForm = document.getElementById("withdrawForm");
   if (withdrawForm) {
-    withdrawForm.addEventListener("submit", (e) => {
+    withdrawForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!user) {
-        alert("Withdrawal se pehle Login karein.");
+        alert("Withdrawal se pehle Google se Login karein.");
         openAuthModal();
         return;
       }
 
       const upi = document.getElementById("upiInput").value.trim();
       const reqCoins = Number(document.getElementById("amountInput").value);
+      const submitBtn = withdrawForm.querySelector('button[type="submit"]');
 
       if (reqCoins < 500) {
         alert("Minimum withdrawal 500 Coins (₹50) hai.");
@@ -221,18 +251,24 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      coins -= reqCoins;
-      historyData.unshift({
-        upi,
-        coins: reqCoins,
-        status: "Pending",
-        date: new Date().toLocaleDateString("en-IN")
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting...";
+
+      const { error } = await sbClient.rpc("request_withdrawal", {
+        p_upi_id: upi,
+        p_coins: reqCoins
       });
 
-      localStorage.setItem("ce_coins", coins);
-      localStorage.setItem("ce_history", JSON.stringify(historyData));
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Request UPI Payout";
+
+      if (error) {
+        alert("Error: " + error.message);
+        return;
+      }
+
       document.getElementById("amountInput").value = "";
-      updateUI();
+      await fetchUserData();
       alert("UPI withdrawal request submit ho gayi hai!");
     });
   }
